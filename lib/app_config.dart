@@ -35,6 +35,9 @@ class AppConfig {
   static const String androidCallbackUrl =
       String.fromEnvironment('ANDROID_CALLBACK_URL');
 
+  /// Shows "Sign in with Apple" on iOS. Needs Apple enabled in Neon Auth.
+  static const bool appleSignIn = bool.fromEnvironment('APPLE_SIGN_IN');
+
   // ── Externe APIs ──────────────────────────────────────────────────────────
 
   /// USDA FoodData Central — https://fdc.nal.usda.gov/api-guide.html

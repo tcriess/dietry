@@ -2027,6 +2027,12 @@ abstract class AppLocalizations {
   /// **'Mit Google anmelden'**
   String get loginWithGoogle;
 
+  /// No description provided for @loginWithApple.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Apple anmelden'**
+  String get loginWithApple;
+
   /// No description provided for @orContinueWith.
   ///
   /// In de, this message translates to:

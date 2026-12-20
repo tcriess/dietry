@@ -1075,6 +1075,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get loginWithGoogle => 'Iniciar sesión con Google';
 
   @override
+  String get loginWithApple => 'Iniciar sesión con Apple';
+
+  @override
   String get orContinueWith => 'O continuar con';
 
   @override

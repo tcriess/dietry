@@ -167,8 +167,211 @@ class LoginScreen extends StatelessWidget {
     this.themeMode = ThemeMode.system,
   });
 
+  /// Off until Apple is set up in Neon Auth (see docs/ios_release_plan.md).
+  @visibleForTesting
+  static bool showAppleLogin = AppConfig.appleSignIn && platform.isIOS();
+
+  /// OAuth login; [provider] is Neon Auth's name for it ('google', 'apple').
+  Future<void> _signIn(BuildContext context, String provider) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final lErr = AppLocalizations.of(context)!;
+    final palette = context.colors;
+    try {
+      // WEB: Redirect zu auth_callback.html (übernimmt kompletten OAuth-Flow)
+      if (kIsWeb) {
+        html.browserRedirect('/auth_callback.html');
+        return;
+      }
+
+      // NATIVE: Plattform-spezifischer OAuth-Flow
+      String callbackUrl;
+      Completer<String>? desktopCallbackCompleter;
+
+      if (platform.isAndroid()) {
+        callbackUrl = AppConfig.androidCallbackUrl;
+      } else if (platform.isLinux() ||
+          platform.isWindows()) {
+        // Desktop: Lokaler HTTP-Server auf einem freien Port.
+        // Port 0 lässt das OS einen freien Port wählen — kein Konflikt
+        // mit anderen Diensten möglich.
+        desktopCallbackCompleter = Completer<String>();
+
+        FutureOr<shelf.Response> handler(
+            shelf.Request request) async {
+          if (request.url.path == 'callback') {
+            final verifier = request.url.queryParameters[
+                'neon_auth_session_verifier'];
+            if (verifier != null &&
+                !desktopCallbackCompleter!.isCompleted) {
+              desktopCallbackCompleter.complete(verifier);
+              return shelf.Response.ok(
+                '<html lang="de"><body><h1>Login erfolgreich!</h1><p>Sie können dieses Fenster schließen.</p></body></html>',
+                headers: {'Content-Type': 'text/html'},
+              );
+            }
+          }
+          return shelf.Response.notFound('Not found');
+        }
+
+        // Port 0 → OS assigns a free port; read it back via server.port.
+        final server =
+            await shelf_io.serve(handler, 'localhost', 0);
+        callbackUrl =
+            'http://localhost:${server.port}/callback';
+        desktopCallbackCompleter.future
+            .timeout(
+              const Duration(minutes: 5),
+              onTimeout: () => '',
+            )
+            .whenComplete(() => server.close());
+      } else {
+        // iOS/macOS: same page; it forwards to _appleAuthScheme.
+        callbackUrl = AppConfig.androidCallbackUrl;
+      }
+
+      // ✅ Starte OAuth-Flow via NeonAuthService
+      final redirectUrl =
+          await authService.startOAuthFlow(
+        provider: provider,
+        callbackUrl: callbackUrl,
+      );
+
+      appLogger.d('🔗 OAuth URL: $redirectUrl');
+
+      // Öffne OAuth-URL (plattformabhängig)
+      if (platform.isAndroid()) {
+        // Android: Chrome Custom Tab (CCT) öffnen, Callback via App Link
+        // CCT schließt sich automatisch wenn das App Link Intent feuert
+        // und die Activity resumes — kein Browser-Tab bleibt offen
+        // (Challenge-Cookie wird von NeonAuthService verwaltet)
+
+        if (!await launchUrl(Uri.parse(redirectUrl),
+            mode: LaunchMode.inAppBrowserView)) {
+          throw Exception('Konnte Browser nicht öffnen');
+        }
+
+        if (context.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Bitte schließen Sie die Authentifizierung im Browser ab...'),
+              duration: Duration(seconds: 5),
+            ),
+          );
+        }
+        return;
+      } else if (platform.isLinux() ||
+          platform.isWindows()) {
+        // Desktop: HTTP Server + Browser
+        if (!await launchUrl(Uri.parse(redirectUrl),
+            mode: LaunchMode.externalApplication)) {
+          throw Exception('Konnte Browser nicht öffnen');
+        }
+
+        if (context.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Bitte schließen Sie die Authentifizierung im Browser ab...'),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+
+        final verifier = await desktopCallbackCompleter!
+            .future
+            .timeout(
+          const Duration(minutes: 5),
+          onTimeout: () =>
+              throw Exception('Login-Timeout'),
+        );
+
+        if (verifier.isNotEmpty) {
+          // ✅ Nutze NeonAuthService für Session-Exchange
+          final success = await authService
+              .getSessionWithVerifier(verifier);
+
+          if (success && authService.jwt != null) {
+            if (context.mounted) {
+              // Setze JWT im GLOBALEN Database Service
+              // Zugriff via findAncestorStateOfType
+              final authAppState =
+                  context.findAncestorStateOfType<
+                      _AuthAppState>();
+              if (authAppState != null) {
+                await authAppState._dbService
+                    ?.setJWT(authService.jwt!);
+              }
+
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                      'Login erfolgreich: ${authService.session?['user']?['email'] ?? ''}'),
+                  backgroundColor: palette.success.strong,
+                ),
+              );
+            }
+          } else {
+            throw Exception(
+                'Session-Exchange fehlgeschlagen');
+          }
+        }
+      } else {
+        // iOS/macOS: system login window (Google blocks
+        // embedded web views).
+        final String result;
+        try {
+          result = await FlutterWebAuth2.authenticate(
+            url: redirectUrl,
+            callbackUrlScheme: _appleAuthScheme,
+          );
+        } on PlatformException catch (e) {
+          if (e.code == 'CANCELED') return;
+          rethrow;
+        }
+
+        final verifier = Uri.parse(result)
+            .queryParameters['neon_auth_session_verifier'];
+        if (verifier == null ||
+            !await authService
+                .getSessionWithVerifier(verifier) ||
+            authService.jwt == null) {
+          throw Exception(
+              'Session-Exchange fehlgeschlagen');
+        }
+        if (context.mounted) {
+          // Setze JWT im GLOBALEN Database Service
+          await context
+              .findAncestorStateOfType<_AuthAppState>()
+              ?._dbService
+              ?.setJWT(authService.jwt!);
+
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                  'Login erfolgreich: ${authService.session?['user']?['email'] ?? ''}'),
+              backgroundColor: palette.success.strong,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      appLogger.e('❌ Login fehlgeschlagen: $e');
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(lErr.loginFailed(e.toString())),
+            backgroundColor: palette.danger.base,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final appleColors = appleButtonColors(Theme.of(context).brightness);
     final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: onLocaleChanged != null
@@ -338,204 +541,28 @@ class LoginScreen extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           textStyle: const TextStyle(fontSize: 16),
                         ),
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final lErr = AppLocalizations.of(context)!;
-                          final palette = context.colors;
-                          try {
-                            // WEB: Redirect zu auth_callback.html (übernimmt kompletten OAuth-Flow)
-                            if (kIsWeb) {
-                              html.browserRedirect('/auth_callback.html');
-                              return;
-                            }
-
-                            // NATIVE: Plattform-spezifischer OAuth-Flow
-                            String callbackUrl;
-                            Completer<String>? desktopCallbackCompleter;
-
-                            if (platform.isAndroid()) {
-                              callbackUrl = AppConfig.androidCallbackUrl;
-                            } else if (platform.isLinux() ||
-                                platform.isWindows()) {
-                              // Desktop: Lokaler HTTP-Server auf einem freien Port.
-                              // Port 0 lässt das OS einen freien Port wählen — kein Konflikt
-                              // mit anderen Diensten möglich.
-                              desktopCallbackCompleter = Completer<String>();
-
-                              FutureOr<shelf.Response> handler(
-                                  shelf.Request request) async {
-                                if (request.url.path == 'callback') {
-                                  final verifier = request.url.queryParameters[
-                                      'neon_auth_session_verifier'];
-                                  if (verifier != null &&
-                                      !desktopCallbackCompleter!.isCompleted) {
-                                    desktopCallbackCompleter.complete(verifier);
-                                    return shelf.Response.ok(
-                                      '<html lang="de"><body><h1>Login erfolgreich!</h1><p>Sie können dieses Fenster schließen.</p></body></html>',
-                                      headers: {'Content-Type': 'text/html'},
-                                    );
-                                  }
-                                }
-                                return shelf.Response.notFound('Not found');
-                              }
-
-                              // Port 0 → OS assigns a free port; read it back via server.port.
-                              final server =
-                                  await shelf_io.serve(handler, 'localhost', 0);
-                              callbackUrl =
-                                  'http://localhost:${server.port}/callback';
-                              desktopCallbackCompleter.future
-                                  .timeout(
-                                    const Duration(minutes: 5),
-                                    onTimeout: () => '',
-                                  )
-                                  .whenComplete(() => server.close());
-                            } else {
-                              // iOS/macOS: same page; it forwards to _appleAuthScheme.
-                              callbackUrl = AppConfig.androidCallbackUrl;
-                            }
-
-                            // ✅ Starte OAuth-Flow via NeonAuthService
-                            final redirectUrl =
-                                await authService.startOAuthFlow(
-                              provider: 'google',
-                              callbackUrl: callbackUrl,
-                            );
-
-                            appLogger.d('🔗 OAuth URL: $redirectUrl');
-
-                            // Öffne OAuth-URL (plattformabhängig)
-                            if (platform.isAndroid()) {
-                              // Android: Chrome Custom Tab (CCT) öffnen, Callback via App Link
-                              // CCT schließt sich automatisch wenn das App Link Intent feuert
-                              // und die Activity resumes — kein Browser-Tab bleibt offen
-                              // (Challenge-Cookie wird von NeonAuthService verwaltet)
-
-                              if (!await launchUrl(Uri.parse(redirectUrl),
-                                  mode: LaunchMode.inAppBrowserView)) {
-                                throw Exception('Konnte Browser nicht öffnen');
-                              }
-
-                              if (context.mounted) {
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                        'Bitte schließen Sie die Authentifizierung im Browser ab...'),
-                                    duration: Duration(seconds: 5),
-                                  ),
-                                );
-                              }
-                              return;
-                            } else if (platform.isLinux() ||
-                                platform.isWindows()) {
-                              // Desktop: HTTP Server + Browser
-                              if (!await launchUrl(Uri.parse(redirectUrl),
-                                  mode: LaunchMode.externalApplication)) {
-                                throw Exception('Konnte Browser nicht öffnen');
-                              }
-
-                              if (context.mounted) {
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                        'Bitte schließen Sie die Authentifizierung im Browser ab...'),
-                                    duration: Duration(seconds: 3),
-                                  ),
-                                );
-                              }
-
-                              final verifier = await desktopCallbackCompleter!
-                                  .future
-                                  .timeout(
-                                const Duration(minutes: 5),
-                                onTimeout: () =>
-                                    throw Exception('Login-Timeout'),
-                              );
-
-                              if (verifier.isNotEmpty) {
-                                // ✅ Nutze NeonAuthService für Session-Exchange
-                                final success = await authService
-                                    .getSessionWithVerifier(verifier);
-
-                                if (success && authService.jwt != null) {
-                                  if (context.mounted) {
-                                    // Setze JWT im GLOBALEN Database Service
-                                    // Zugriff via findAncestorStateOfType
-                                    final authAppState =
-                                        context.findAncestorStateOfType<
-                                            _AuthAppState>();
-                                    if (authAppState != null) {
-                                      await authAppState._dbService
-                                          ?.setJWT(authService.jwt!);
-                                    }
-
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                            'Login erfolgreich: ${authService.session?['user']?['email'] ?? ''}'),
-                                        backgroundColor: palette.success.strong,
-                                      ),
-                                    );
-                                  }
-                                } else {
-                                  throw Exception(
-                                      'Session-Exchange fehlgeschlagen');
-                                }
-                              }
-                            } else {
-                              // iOS/macOS: system login window (Google blocks
-                              // embedded web views).
-                              final String result;
-                              try {
-                                result = await FlutterWebAuth2.authenticate(
-                                  url: redirectUrl,
-                                  callbackUrlScheme: _appleAuthScheme,
-                                );
-                              } on PlatformException catch (e) {
-                                if (e.code == 'CANCELED') return;
-                                rethrow;
-                              }
-
-                              final verifier = Uri.parse(result)
-                                  .queryParameters['neon_auth_session_verifier'];
-                              if (verifier == null ||
-                                  !await authService
-                                      .getSessionWithVerifier(verifier) ||
-                                  authService.jwt == null) {
-                                throw Exception(
-                                    'Session-Exchange fehlgeschlagen');
-                              }
-                              if (context.mounted) {
-                                // Setze JWT im GLOBALEN Database Service
-                                await context
-                                    .findAncestorStateOfType<_AuthAppState>()
-                                    ?._dbService
-                                    ?.setJWT(authService.jwt!);
-
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                        'Login erfolgreich: ${authService.session?['user']?['email'] ?? ''}'),
-                                    backgroundColor: palette.success.strong,
-                                  ),
-                                );
-                              }
-                            }
-                          } catch (e) {
-                            appLogger.e('❌ Login fehlgeschlagen: $e');
-                            if (context.mounted) {
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(lErr.loginFailed(e.toString())),
-                                  backgroundColor: palette.danger.base,
-                                  duration: const Duration(seconds: 5),
-                                ),
-                              );
-                            }
-                          }
-                        },
+                        onPressed: () => _signIn(context, 'google'),
                       ),
                     ), // SizedBox
+
+                    if (showAppleLogin) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          icon: const Icon(Icons.apple),
+                          label: Text(l.loginWithApple),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: appleColors.background,
+                            foregroundColor: appleColors.foreground,
+                            iconColor: appleColors.foreground,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            textStyle: const TextStyle(fontSize: 16),
+                          ),
+                          onPressed: () => _signIn(context, 'apple'),
+                        ),
+                      ),
+                    ],
 
                     const SizedBox(height: 16),
 

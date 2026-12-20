@@ -494,6 +494,7 @@
   "featureGoalsTitle": "Individual Goals",
   "featureGoalsSubtitle": "Recommendations based on your body data",
   "loginWithGoogle": "Sign in with Google",
+  "loginWithApple": "Sign in with Apple",
   "orContinueWith": "Or continue with",
   "loginWithEmail": "Sign in with email",
   "signUpWithEmail": "Sign up",

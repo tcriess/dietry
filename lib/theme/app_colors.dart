@@ -460,3 +460,9 @@ extension AppColorsX on BuildContext {
 
   ColorScheme get scheme => Theme.of(this).colorScheme;
 }
+
+/// "Sign in with Apple" has to be black on light and white on dark.
+({Color background, Color foreground}) appleButtonColors(Brightness theme) =>
+    theme == Brightness.dark
+        ? (background: Colors.white, foreground: Colors.black)
+        : (background: Colors.black, foreground: Colors.white);

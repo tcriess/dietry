@@ -1073,6 +1073,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginWithGoogle => 'Mit Google anmelden';
 
   @override
+  String get loginWithApple => 'Mit Apple anmelden';
+
+  @override
   String get orContinueWith => 'Oder fortfahren mit';
 
   @override
