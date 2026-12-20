@@ -45,8 +45,9 @@ domains or paid account needed.
 - **CE:** `.github/workflows/ios-simulator.yml`. The CE repo is public, so
   GitHub's macOS runners are free. It builds for the Simulator, launches the app
   and uploads a screenshot. Read failures with `gh run view --log-failed`.
-- **Cloud:** `codemagic.yaml` in dietry-cloud (private repo: macOS minutes count
-  10x on GitHub). Compile check only, for a real device without signing.
+- **Cloud:** `ios-device.yml` in dietry-cloud. Compile check for a real device,
+  no signing. The repo is private, so macOS minutes count 10x (about 45 per
+  run); it only runs when that file changes. `codemagic.yaml` does the same.
 - **The Cloud edition cannot run in the Simulator:** `google_mlkit` has no arm64
   Simulator binaries, `cactus` has only those. Test shared features with CE, the
   label scanner, on-device AI and purchases on an iPhone. Replacing ML Kit with
@@ -68,16 +69,22 @@ domains or paid account needed.
 ## Phases
 
 ### Phase 1 — free Simulator build
-- CE builds and launches in CI (done 2026-12-20); the Cloud edition compiles on
-  Codemagic.
+- Done 2026-12-20: CE builds and launches in CI, the Cloud edition compiles for a
+  device.
 
 ### Phase 2 — needs a Mac (no paid account)
-- Login, core tracking, reminders and the HealthKit import in the Simulator (CE).
+- Work through [ios_test_checklist.md](ios_test_checklist.md).
 
 ### Phase 3 — paid + borrowed-device release
 - Enroll Apple Developer Program ($99), create App ID `de.dietry.app` with
   capabilities (HealthKit, Sign in with Apple), set up signing.
-- Enable Apple as a provider in Neon Auth and add the button.
+- **Sign in with Apple:** the button exists but is hidden. Enable Apple in Neon
+  Auth for dev, then prod (https://neon.com/docs/auth/guides/setup-oauth), then
+  set `"APPLE_SIGN_IN": "true"` in the config. Check what account deletion has to
+  do: Apple expects the Apple login to be revoked too.
+- **Pro subscription:** iOS has none. The upgrade sheet says "available via the
+  Dietry Android app", which App Review is likely to reject. Either build App
+  Store purchases or hide the upgrade sheet on iOS.
 - In one focused borrowed-iPhone session, validate device-only features:
   login, HealthKit, barcode camera, notifications.
 - TestFlight → App Store submission.
