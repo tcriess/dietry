@@ -98,6 +98,9 @@ class AppConfig {
   static const String playSubscriptionSku =
       String.fromEnvironment('PLAY_SUBSCRIPTION_SKU');
 
+  /// Shows the Pro upgrade offers. Turn on once Pro can be bought.
+  static const bool proOffers = bool.fromEnvironment('PRO_OFFERS');
+
   // ── Edition ───────────────────────────────────────────────────────────────
 
   /// Build-Zeit-Edition: `community` (default) oder `cloud`.

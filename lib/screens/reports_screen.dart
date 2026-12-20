@@ -670,7 +670,7 @@ class _ReportsBody extends StatelessWidget {
             maintenanceCalories: maintenanceCalories,
             maintenanceAddsExercise: maintenanceAddsExercise,
           ),
-          if (!AppFeatures.isPaid)
+          if (AppFeatures.showProOffers)
             AppFeaturesUtils.buildUpgradePrompt(
               context,
               feature: l.upgradeProTitle,
@@ -678,10 +678,12 @@ class _ReportsBody extends StatelessWidget {
             ),
         ] else ...[
           _UpsellCard(message: l.reportsUpsellBasic, icon: Icons.directions_run),
-          const SizedBox(height: 12),
-          _UpsellCard(
-              message: l.reportsUpsellPro,
-              icon: Icons.workspace_premium_outlined),
+          if (AppFeatures.showProOffers) ...[
+            const SizedBox(height: 12),
+            _UpsellCard(
+                message: l.reportsUpsellPro,
+                icon: Icons.workspace_premium_outlined),
+          ],
         ],
 
         const SizedBox(height: 24),

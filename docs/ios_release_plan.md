@@ -82,9 +82,9 @@ domains or paid account needed.
   Auth for dev, then prod (https://neon.com/docs/auth/guides/setup-oauth), then
   set `"APPLE_SIGN_IN": "true"` in the config. Check what account deletion has to
   do: Apple expects the Apple login to be revoked too.
-- **Pro subscription:** iOS has none. The upgrade sheet says "available via the
-  Dietry Android app", which App Review is likely to reject. Either build App
-  Store purchases or hide the upgrade sheet on iOS.
+- **Pro subscription:** iOS has none, so the upgrade offers never show there.
+  Elsewhere they are hidden until `"PRO_OFFERS": "true"` is set in the config;
+  set it once the Play Store subscription is live.
 - In one focused borrowed-iPhone session, validate device-only features:
   login, HealthKit, barcode camera, notifications.
 - TestFlight → App Store submission.

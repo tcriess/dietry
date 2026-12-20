@@ -71,6 +71,10 @@ class AppFeatures {
   /// Admins erhalten automatisch Pro-Zugang.
   static bool get isPaid => _isCloud && (_role == 'pro' || _role == 'admin');
 
+  /// Whether to advertise Pro. Never on iOS: it has no purchases.
+  static bool get showProOffers =>
+      AppConfig.proOffers && !isPaid && (kIsWeb || !io.Platform.isIOS);
+
   /// True für Admin-Nutzer (Cloud, Web only).
   static bool get isAdmin => _isCloud && kIsWeb && _role == 'admin';
 

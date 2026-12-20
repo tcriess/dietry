@@ -1009,7 +1009,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                 // Upgrade prompt (cloud free users only)
-                if (AppConfig.isCloudEdition && !AppFeatures.isPaid) ...[
+                if (AppConfig.isCloudEdition && AppFeatures.showProOffers) ...[
                   const SizedBox(height: 8),
                   AppFeaturesUtils.buildUpgradePrompt(
                     context,
