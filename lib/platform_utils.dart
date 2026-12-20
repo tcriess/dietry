@@ -13,3 +13,5 @@ bool isMacOS() => !kIsWeb && Platform.isMacOS;
 bool isDesktop() => isLinux() || isWindows() || isMacOS();
 bool isMobile() => isAndroid() || isIOS();
 
+/// Name of the system health store imports come from.
+String healthAppName() => isIOS() ? 'Apple Health' : 'Health Connect';

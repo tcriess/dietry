@@ -1,2 +1,6 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+
+// Per-edition defaults (CE). CI appends overrides; the last assignment wins.
+APP_DISPLAY_NAME = Dietry
+DIETRY_BUNDLE_ID = com.sws.dietry

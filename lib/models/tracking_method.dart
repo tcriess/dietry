@@ -1,3 +1,4 @@
+import '../platform_utils.dart';
 import 'user_body_data.dart';
 
 /// Tracking-Methode für Kalorien-Ziele
@@ -190,7 +191,7 @@ extension TrackingMethodExtension on TrackingMethod {
   String localizedTrackingGuideline(dynamic l) {
     switch (this) {
       case TrackingMethod.bmrOnly:
-        return l.trackingMethodBmrOnlyTrackingGuideline as String;
+        return l.trackingMethodBmrOnlyTrackingGuideline(healthAppName()) as String;
       case TrackingMethod.tdeeComplete:
         return l.trackingMethodTdeeCompleteTrackingGuideline as String;
       case TrackingMethod.tdeeHybrid:

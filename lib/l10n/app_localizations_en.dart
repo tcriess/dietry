@@ -341,7 +341,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityQuickAdd => 'Quick Add Activity';
 
   @override
-  String get importHealthConnect => 'Import from Health Connect';
+  String importHealthConnect(String healthApp) {
+    return 'Import from $healthApp';
+  }
 
   @override
   String get healthConnectImporting => 'Importing activities...';
@@ -360,8 +362,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get healthConnectUnavailable =>
-      'Health Connect not available on this device';
+  String healthConnectUnavailable(String healthApp) {
+    return '$healthApp not available on this device';
+  }
 
   @override
   String healthConnectSuccessBody(int count) {
@@ -378,7 +381,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataSourcesTitle => 'Data sources';
 
   @override
-  String get healthConnectToggleTitle => 'Health Connect import';
+  String healthConnectToggleTitle(String healthApp) {
+    return '$healthApp import';
+  }
 
   @override
   String get healthConnectToggleSubtitle =>
@@ -978,8 +983,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not used with this method – your movement comes from the activities you log.';
 
   @override
-  String get trackingMethodBmrOnlyTrackingGuideline =>
-      '✅ Log: every movement\n• Walks and trips on foot\n• Sport\n• Housework and gardening\n\nEasiest with a fitness tracker via Health Connect.';
+  String trackingMethodBmrOnlyTrackingGuideline(String healthApp) {
+    return '✅ Log: every movement\n• Walks and trips on foot\n• Sport\n• Housework and gardening\n\nEasiest with a fitness tracker via $healthApp.';
+  }
 
   @override
   String get trackingMethodTdeeCompleteName => 'All inclusive';

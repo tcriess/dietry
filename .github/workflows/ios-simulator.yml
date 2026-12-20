@@ -1,0 +1,70 @@
+# Builds the iOS app for the Simulator and launches it. No signing, no secrets.
+name: iOS Simulator
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-simulator.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'   # keep in sync with build.yml
+          channel: stable
+          cache: true
+
+      # Placeholder endpoints: enough to reach the login screen.
+      - name: Write config
+        run: |
+          echo '{"ENVIRONMENT":"development","EDITION":"community","DATA_API_URL":"https://example.invalid/rest/v1","AUTH_BASE_URL":"https://example.invalid/auth","APP_ORIGIN":"https://example.invalid","ANDROID_CALLBACK_URL":"https://example.invalid/auth/callback_app","LOG_LEVEL":"DEBUG"}' > config/ce.json
+
+      - name: Build
+        run: |
+          xcodebuild -version
+          flutter config --enable-swift-package-manager
+          flutter pub get
+          flutter build ios --simulator --dart-define-from-file=config/ce.json
+
+      - name: Launch and take a screenshot
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=build/ios/iphonesimulator/Runner.app
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          echo "Bundle id: $BUNDLE_ID, name: $(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$APP/Info.plist")"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          sleep 45
+          xcrun simctl io "$UDID" screenshot screenshot.png
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID"; then
+            echo "::error::App is not running any more — it crashed after launch"
+            cat ~/Library/Logs/DiagnosticReports/Runner*.ips 2>/dev/null | head -200
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshot
+          path: screenshot.png
+          if-no-files-found: ignore
+          retention-days: 3

@@ -1,4 +1,5 @@
 // Implementierung für Android (Health Connect) und iOS (HealthKit)
+import 'dart:io' show Platform;
 import 'package:health/health.dart';
 import 'package:dietry/services/app_logger.dart';
 import '../models/physical_activity.dart';
@@ -6,14 +7,18 @@ import '../models/user_body_data.dart';
 
 final _health = Health();
 
-const _activityTypes = [
+final _activityTypes = [
   HealthDataType.WORKOUT,
   HealthDataType.STEPS,
   HealthDataType.ACTIVE_ENERGY_BURNED,
   // Required by the health plugin's WORKOUT handler to enrich exercise sessions
   // with distance and calorie totals. Without these, reading any WORKOUT record
   // fails with "Caller requires one of the permissions for record type 7".
-  HealthDataType.DISTANCE_DELTA,
+  // HealthKit has no DISTANCE_DELTA and rejects the whole request for it.
+  if (Platform.isIOS)
+    HealthDataType.DISTANCE_WALKING_RUNNING
+  else
+    HealthDataType.DISTANCE_DELTA,
   HealthDataType.TOTAL_CALORIES_BURNED,
 ];
 
@@ -39,7 +44,8 @@ Future<bool> hasHealthPermissions() async {
       ..._bodyTypes.map((_) => HealthDataAccess.READ),
     ];
     final ok = await _health.hasPermissions(types, permissions: perms);
-    return ok ?? false;
+    // iOS never discloses READ access (null); a query without it is just empty.
+    return ok ?? Platform.isIOS;
   } catch (e) {
     appLogger.w('⚠️ hasHealthPermissions check failed: $e');
     return false;

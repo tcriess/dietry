@@ -24,6 +24,7 @@ import '../utils/app_features_utils.dart';
 import '../widgets/main_tutorial.dart';
 import '../widgets/ai_meal_model_tile.dart';
 import '../widgets/edit_on_close.dart';
+import '../platform_utils.dart';
 import '../widgets/exercise_credit_dialog.dart';
 import 'profile_setup_screen.dart';
 import 'add_body_measurement_screen.dart';
@@ -269,7 +270,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _hcImportEnabled = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context)!.healthConnectUnavailable)),
+        SnackBar(content: Text(AppLocalizations.of(context)!.healthConnectUnavailable(healthAppName()))),
       );
       return;
     }
@@ -337,7 +338,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final l = AppLocalizations.of(context)!;
     if (!HealthConnectService.isSupported) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.healthConnectUnavailable)),
+        SnackBar(content: Text(l.healthConnectUnavailable(healthAppName()))),
       );
       return;
     }
@@ -347,7 +348,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!granted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.healthConnectUnavailable)),
+          SnackBar(content: Text(AppLocalizations.of(context)!.healthConnectUnavailable(healthAppName()))),
         );
       }
       return;
@@ -584,10 +585,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ],
                           _buildWaterGoalRow(l),
-                          if (WaterReminderService.isSupported)
-                            _buildWaterReminderRow(l),
-                          if (FoodLogReminderService.isSupported)
-                            _buildFoodLogReminderRow(l),
+                          _buildWaterReminderRow(l),
+                          _buildFoodLogReminderRow(l),
                           const SizedBox(height: 12),
                           SizedBox(
                             width: double.infinity,
@@ -762,7 +761,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             contentPadding: EdgeInsets.zero,
                             value: _hcImportEnabled,
                             onChanged: _toggleHcImport,
-                            title: Text(l.healthConnectToggleTitle),
+                            title: Text(l.healthConnectToggleTitle(healthAppName())),
                             subtitle: Text(l.healthConnectToggleSubtitle),
                           ),
                         ],
@@ -808,7 +807,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 if (HealthConnectService.isSupported)
                                   IconButton(
                                     icon: const Icon(Icons.health_and_safety_outlined),
-                                    tooltip: l.importHealthConnect,
+                                    tooltip: l.importHealthConnect(healthAppName()),
                                     onPressed: _importBodyFromHealthConnect,
                                   ),
                                 IconButton(

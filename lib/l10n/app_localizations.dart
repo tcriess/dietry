@@ -727,8 +727,8 @@ abstract class AppLocalizations {
   /// No description provided for @importHealthConnect.
   ///
   /// In de, this message translates to:
-  /// **'Aus Health Connect importieren'**
-  String get importHealthConnect;
+  /// **'Aus {healthApp} importieren'**
+  String importHealthConnect(String healthApp);
 
   /// No description provided for @healthConnectImporting.
   ///
@@ -757,8 +757,8 @@ abstract class AppLocalizations {
   /// No description provided for @healthConnectUnavailable.
   ///
   /// In de, this message translates to:
-  /// **'Health Connect ist auf diesem Gerät nicht verfügbar'**
-  String get healthConnectUnavailable;
+  /// **'{healthApp} ist auf diesem Gerät nicht verfügbar'**
+  String healthConnectUnavailable(String healthApp);
 
   /// No description provided for @healthConnectSuccessBody.
   ///
@@ -787,8 +787,8 @@ abstract class AppLocalizations {
   /// No description provided for @healthConnectToggleTitle.
   ///
   /// In de, this message translates to:
-  /// **'Health Connect Import'**
-  String get healthConnectToggleTitle;
+  /// **'{healthApp} Import'**
+  String healthConnectToggleTitle(String healthApp);
 
   /// No description provided for @healthConnectToggleSubtitle.
   ///
@@ -1892,8 +1892,8 @@ abstract class AppLocalizations {
   /// No description provided for @trackingMethodBmrOnlyTrackingGuideline.
   ///
   /// In de, this message translates to:
-  /// **'✅ Eintragen: jede Bewegung\n• Spaziergänge und Wege zu Fuß\n• Sport\n• Haus- und Gartenarbeit\n\nAm einfachsten mit einem Fitness-Tracker über Health Connect.'**
-  String get trackingMethodBmrOnlyTrackingGuideline;
+  /// **'✅ Eintragen: jede Bewegung\n• Spaziergänge und Wege zu Fuß\n• Sport\n• Haus- und Gartenarbeit\n\nAm einfachsten mit einem Fitness-Tracker über {healthApp}.'**
+  String trackingMethodBmrOnlyTrackingGuideline(String healthApp);
 
   /// No description provided for @trackingMethodTdeeCompleteName.
   ///

@@ -162,7 +162,14 @@
   "addActivity": "Add Activity",
   "myActivities": "My Activities",
   "activityQuickAdd": "Quick Add Activity",
-  "importHealthConnect": "Import from Health Connect",
+  "importHealthConnect": "Import from {healthApp}",
+  "@importHealthConnect": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectImporting": "Importing activities...",
   "healthConnectNoResults": "No new activities found",
   "healthConnectSuccess": "{count} activities imported",
@@ -181,7 +188,14 @@
       }
     }
   },
-  "healthConnectUnavailable": "Health Connect not available on this device",
+  "healthConnectUnavailable": "{healthApp} not available on this device",
+  "@healthConnectUnavailable": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectSuccessBody": "{count} measurements imported",
   "@healthConnectSuccessBody": {
     "placeholders": {
@@ -193,7 +207,14 @@
   "healthConnectImportingBody": "Importing measurements...",
   "healthConnectNoResultsBody": "No new measurements found",
   "dataSourcesTitle": "Data sources",
-  "healthConnectToggleTitle": "Health Connect import",
+  "healthConnectToggleTitle": "{healthApp} import",
+  "@healthConnectToggleTitle": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectToggleSubtitle": "Pulls activities and body measurements when refreshing.",
   "addFoodScreenTitle": "Log Food",
   "searchHint": "e.g., Apple, Rice, Chicken...",
@@ -443,7 +464,14 @@
   "trackingMethodBmrOnlyDetail": "Your calorie goal is just your resting rate – what your body burns at complete rest. Everything above that has to be logged as activity, including walking and housework. Standing, sitting or digesting can hardly be logged, so the goal usually ends up somewhat below what you actually need.",
   "trackingMethodBmrOnlyRecommended": "A good fit if:\n• a fitness tracker records your whole day\n• you deliberately want to plan conservatively",
   "trackingMethodBmrOnlyActivityHint": "Not used with this method – your movement comes from the activities you log.",
-  "trackingMethodBmrOnlyTrackingGuideline": "✅ Log: every movement\n• Walks and trips on foot\n• Sport\n• Housework and gardening\n\nEasiest with a fitness tracker via Health Connect.",
+  "trackingMethodBmrOnlyTrackingGuideline": "✅ Log: every movement\n• Walks and trips on foot\n• Sport\n• Housework and gardening\n\nEasiest with a fitness tracker via {healthApp}.",
+  "@trackingMethodBmrOnlyTrackingGuideline": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "trackingMethodTdeeCompleteName": "All inclusive",
   "trackingMethodTdeeCompleteShort": "Daily life and sport are included",
   "trackingMethodTdeeCompleteDetail": "Your calorie goal is your estimated total burn: resting rate × activity level. Pick the level for a typical week, sport included. Don't log your regular training, or it counts twice – only exceptions such as a full-day hike.",

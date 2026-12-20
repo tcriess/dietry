@@ -341,7 +341,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get activityQuickAdd => 'Añadir actividad rápida';
 
   @override
-  String get importHealthConnect => 'Importar de Health Connect';
+  String importHealthConnect(String healthApp) {
+    return 'Importar de $healthApp';
+  }
 
   @override
   String get healthConnectImporting => 'Importando actividades...';
@@ -360,8 +362,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get healthConnectUnavailable =>
-      'Health Connect no disponible en este dispositivo';
+  String healthConnectUnavailable(String healthApp) {
+    return '$healthApp no disponible en este dispositivo';
+  }
 
   @override
   String healthConnectSuccessBody(int count) {
@@ -379,7 +382,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dataSourcesTitle => 'Fuentes de datos';
 
   @override
-  String get healthConnectToggleTitle => 'Importación de Health Connect';
+  String healthConnectToggleTitle(String healthApp) {
+    return 'Importación de $healthApp';
+  }
 
   @override
   String get healthConnectToggleSubtitle =>
@@ -985,8 +990,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se usa con este método: tu movimiento proviene de las actividades que registras.';
 
   @override
-  String get trackingMethodBmrOnlyTrackingGuideline =>
-      '✅ Registra: todo movimiento\n• Paseos y trayectos a pie\n• Deporte\n• Tareas domésticas y jardinería\n\nLo más fácil es con un monitor de actividad vía Health Connect.';
+  String trackingMethodBmrOnlyTrackingGuideline(String healthApp) {
+    return '✅ Registra: todo movimiento\n• Paseos y trayectos a pie\n• Deporte\n• Tareas domésticas y jardinería\n\nLo más fácil es con un monitor de actividad vía $healthApp.';
+  }
 
   @override
   String get trackingMethodTdeeCompleteName => 'Todo incluido';

@@ -162,7 +162,14 @@
   "addActivity": "Agregar Actividad",
   "myActivities": "Mis Actividades",
   "activityQuickAdd": "Añadir actividad rápida",
-  "importHealthConnect": "Importar de Health Connect",
+  "importHealthConnect": "Importar de {healthApp}",
+  "@importHealthConnect": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectImporting": "Importando actividades...",
   "healthConnectNoResults": "No se encontraron nuevas actividades",
   "healthConnectSuccess": "{count} actividades importadas",
@@ -181,7 +188,14 @@
       }
     }
   },
-  "healthConnectUnavailable": "Health Connect no disponible en este dispositivo",
+  "healthConnectUnavailable": "{healthApp} no disponible en este dispositivo",
+  "@healthConnectUnavailable": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectSuccessBody": "{count} mediciones importadas",
   "@healthConnectSuccessBody": {
     "placeholders": {
@@ -193,7 +207,14 @@
   "healthConnectImportingBody": "Importando mediciones...",
   "healthConnectNoResultsBody": "No se encontraron nuevas mediciones",
   "dataSourcesTitle": "Fuentes de datos",
-  "healthConnectToggleTitle": "Importación de Health Connect",
+  "healthConnectToggleTitle": "Importación de {healthApp}",
+  "@healthConnectToggleTitle": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectToggleSubtitle": "Trae actividades y mediciones corporales al actualizar.",
   "addFoodScreenTitle": "Registrar Alimento",
   "searchHint": "p.ej., Manzana, Arroz, Pollo...",
@@ -443,7 +464,14 @@
   "trackingMethodBmrOnlyDetail": "Tu objetivo de calorías es solo tu metabolismo basal: lo que tu cuerpo gasta en reposo total. Todo lo demás debes registrarlo como actividad, incluso caminar y las tareas domésticas. Estar de pie, sentado o la digestión apenas se pueden registrar, así que el objetivo suele quedar algo por debajo de lo que realmente necesitas.",
   "trackingMethodBmrOnlyRecommended": "Adecuado si:\n• un monitor de actividad registra todo tu día\n• quieres planificar de forma conservadora",
   "trackingMethodBmrOnlyActivityHint": "No se usa con este método: tu movimiento proviene de las actividades que registras.",
-  "trackingMethodBmrOnlyTrackingGuideline": "✅ Registra: todo movimiento\n• Paseos y trayectos a pie\n• Deporte\n• Tareas domésticas y jardinería\n\nLo más fácil es con un monitor de actividad vía Health Connect.",
+  "trackingMethodBmrOnlyTrackingGuideline": "✅ Registra: todo movimiento\n• Paseos y trayectos a pie\n• Deporte\n• Tareas domésticas y jardinería\n\nLo más fácil es con un monitor de actividad vía {healthApp}.",
+  "@trackingMethodBmrOnlyTrackingGuideline": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "trackingMethodTdeeCompleteName": "Todo incluido",
   "trackingMethodTdeeCompleteShort": "Vida diaria y deporte incluidos",
   "trackingMethodTdeeCompleteDetail": "Tu objetivo de calorías es tu gasto total estimado: metabolismo basal × nivel de actividad. Elige el nivel según una semana típica, deporte incluido. No registres tu entrenamiento habitual o contará dos veces; solo excepciones como una excursión de todo el día.",

@@ -12,12 +12,10 @@ import '../main_web_imports_web.dart'
 /// Optional daily nudge to log food if nothing has been entered by the
 /// afternoon (15:00). Opt-in and independent of the water reminder.
 ///
-///   Android:          flutter_local_notifications — recurring 15:00, but
+///   Android/iOS:      flutter_local_notifications — recurring 15:00, but
 ///                     pushed to tomorrow once an entry exists for today.
 ///   Web:              Browser Notification API (checked at fire time).
 ///   Desktop/Sonstige: In-App-Banner via [onInAppReminder].
-///
-/// Auf iOS: No-op (kein iOS-Notification-Support, wie WaterReminderService).
 ///
 /// Notification text is hard-coded German to match WaterReminderService — the
 /// service fires without a BuildContext, so it can't use AppLocalizations.
@@ -55,14 +53,21 @@ class FoodLogReminderService {
   static bool get _isIOS =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-  static bool get isSupported => !_isIOS;
+  /// Geplante System-Notifications; sonst Timer bei offener App.
+  static bool get _usesSystemNotifications => _isAndroid || _isIOS;
 
   static Future<void> initialize() async {
-    if (!isSupported) return;
-    if (_isAndroid) {
+    if (_usesSystemNotifications) {
       await ensureLocalTimezone();
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const initSettings = InitializationSettings(android: androidInit);
+      // Permission is asked for when the user turns reminders on.
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      const initSettings =
+          InitializationSettings(android: androidInit, iOS: iosInit);
       await _plugin.initialize(
         settings: initSettings,
         onDidReceiveNotificationResponse: (NotificationResponse response) {},
@@ -71,17 +76,15 @@ class FoodLogReminderService {
     _initialized = true;
     if (await isEnabled()) {
       _scheduleNextTimer();
-      if (_isAndroid) await _scheduleSystemNotification();
+      if (_usesSystemNotifications) await _scheduleSystemNotification();
     }
   }
 
   static Future<bool> isEnabled() async {
-    if (!isSupported) return false;
     return await _storage.read(key: _enabledKey) == 'true';
   }
 
   static Future<bool> setEnabled(bool enabled) async {
-    if (!isSupported) return false;
     if (enabled) {
       final granted = await _requestPermission();
       if (!granted) return false;
@@ -89,10 +92,10 @@ class FoodLogReminderService {
     await _storage.write(key: _enabledKey, value: enabled.toString());
     if (enabled) {
       _scheduleNextTimer();
-      if (_isAndroid) await _scheduleSystemNotification();
+      if (_usesSystemNotifications) await _scheduleSystemNotification();
     } else {
       _stopTimer();
-      if (_isAndroid) await _cancelSystemNotification();
+      if (_usesSystemNotifications) await _cancelSystemNotification();
     }
     return enabled;
   }
@@ -100,7 +103,7 @@ class FoodLogReminderService {
   /// Re-evaluate today's reminder. If an entry already exists for today (or it's
   /// already past 15:00), the next occurrence is pushed to tomorrow.
   static Future<void> refreshSchedule() async {
-    if (!_initialized || !_isAndroid) return;
+    if (!_initialized || !_usesSystemNotifications) return;
     if (!await isEnabled()) return;
     await _scheduleSystemNotification();
   }
@@ -113,6 +116,11 @@ class FoodLogReminderService {
       final impl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       return await impl?.requestNotificationsPermission() ?? false;
+    }
+    if (_isIOS) {
+      final impl = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      return await impl?.requestPermissions(alert: true, sound: true) ?? false;
     }
     return true;
   }
@@ -150,16 +158,16 @@ class FoodLogReminderService {
     if (kIsWeb) {
       html.showBrowserNotification(
           ReminderStrings.foodTitle, ReminderStrings.foodBody);
-    } else if (!_isAndroid) {
+    } else if (!_usesSystemNotifications) {
       onInAppReminder?.call(ReminderStrings.foodTitle, ReminderStrings.foodBody);
     }
-    // Android: handled by zonedSchedule.
+    // Android/iOS: handled by zonedSchedule.
   }
 
-  // ── Android System-Notification ───────────────────────────────────────────
+  // ── System-Notification ───────────────────────────────────────────
 
   static Future<void> _scheduleSystemNotification() async {
-    if (!_initialized || !_isAndroid) return;
+    if (!_initialized || !_usesSystemNotifications) return;
     await _cancelSystemNotification();
 
     final location = tz.local;
@@ -189,6 +197,7 @@ class FoodLogReminderService {
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
         ),
+        iOS: DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,

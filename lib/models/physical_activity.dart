@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../platform_utils.dart';
 import '../theme/app_colors.dart';
 
 /// Physische Aktivität für Tracking und Health Connect Integration
@@ -403,7 +404,7 @@ extension DataSourceExtension on DataSource {
       case DataSource.manual:
         return 'Manuell';
       case DataSource.healthConnect:
-        return 'Health Connect';
+        return healthAppName();
       case DataSource.imported:
         return 'Importiert';
     }

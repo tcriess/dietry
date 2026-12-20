@@ -12,12 +12,11 @@ import '../main_web_imports_web.dart'
 /// Verwaltet Wasser-Erinnerungen auf allen Plattformen.
 ///
 /// Ein Toggle steuert alles – je nach Plattform unterschiedlich:
-///   Android:        flutter_local_notifications (System-Notifications)
+///   Android/iOS:    flutter_local_notifications (System-Notifications)
 ///   Web:            Browser Notification API
 ///   Desktop/Sonstige: In-App-Banner (onInAppReminder-Callback)
 ///
 /// Erinnerungszeiten: 12:00, 16:00, 20:00 Uhr.
-/// Auf iOS: No-op.
 class WaterReminderService {
   WaterReminderService._();
 
@@ -61,18 +60,24 @@ class WaterReminderService {
   static bool get _isIOS =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
-  /// True wenn diese Plattform Notifications unterstützt.
-  static bool get isSupported => !_isIOS;
+  /// Geplante System-Notifications; sonst Timer bei offener App.
+  static bool get _usesSystemNotifications => _isAndroid || _isIOS;
 
   // ── Initialisierung ────────────────────────────────────────────────────────
 
   static Future<void> initialize() async {
-    if (!isSupported) return;
 
-    if (_isAndroid) {
+    if (_usesSystemNotifications) {
       await ensureLocalTimezone();
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const initSettings = InitializationSettings(android: androidInit);
+      // Permission is asked for when the user turns reminders on.
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      const initSettings =
+          InitializationSettings(android: androidInit, iOS: iosInit);
       await _plugin.initialize(
         settings: initSettings,
         onDidReceiveNotificationResponse: (NotificationResponse response) {},
@@ -83,21 +88,19 @@ class WaterReminderService {
 
     if (await isEnabled()) {
       _scheduleNextTimer();
-      if (_isAndroid) await _scheduleSystemNotifications();
+      if (_usesSystemNotifications) await _scheduleSystemNotifications();
     }
   }
 
   // ── Öffentliche API ────────────────────────────────────────────────────────
 
   static Future<bool> isEnabled() async {
-    if (!isSupported) return false;
     return await _storage.read(key: _enabledKey) == 'true';
   }
 
   /// Aktiviert oder deaktiviert Erinnerungen.
   /// Gibt true zurück wenn erfolgreich aktiviert (Berechtigung erteilt).
   static Future<bool> setEnabled(bool enabled) async {
-    if (!isSupported) return false;
 
     if (enabled) {
       final granted = await _requestPermission();
@@ -108,22 +111,22 @@ class WaterReminderService {
 
     if (enabled) {
       _scheduleNextTimer();
-      if (_isAndroid) await _scheduleSystemNotifications();
+      if (_usesSystemNotifications) await _scheduleSystemNotifications();
     } else {
       _stopTimer();
-      if (_isAndroid) await _cancelSystemNotifications();
+      if (_usesSystemNotifications) await _cancelSystemNotifications();
     }
     return enabled;
   }
 
-  /// Re-evaluates today's Android system notifications based on current intake
+  /// Re-evaluates today's system notifications based on current intake
   /// and pushes them to tomorrow if today's slots are no longer useful
   /// (goal already reached, or projected ≥ 50 % of goal).
   ///
   /// Web/Desktop check intake per-fire via [_shouldNotify], so this is a no-op
   /// there.
   static Future<void> refreshSchedule() async {
-    if (!_initialized || !_isAndroid) return;
+    if (!_initialized || !_usesSystemNotifications) return;
     if (!await isEnabled()) return;
     await _scheduleSystemNotifications();
   }
@@ -138,6 +141,11 @@ class WaterReminderService {
       final impl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       return await impl?.requestNotificationsPermission() ?? false;
+    }
+    if (_isIOS) {
+      final impl = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      return await impl?.requestPermissions(alert: true, sound: true) ?? false;
     }
     // Desktop: kein Permission-Dialog nötig
     return true;
@@ -220,17 +228,17 @@ class WaterReminderService {
     if (kIsWeb) {
       // Web: Browser-Notification
       html.showBrowserNotification(title, body);
-    } else if (!_isAndroid) {
+    } else if (!_usesSystemNotifications) {
       // Desktop/Sonstige: In-App-Banner
       onInAppReminder?.call(title, body);
     }
-    // Android: System-Notifications sind bereits via zonedSchedule geplant
+    // Android/iOS: System-Notifications sind bereits via zonedSchedule geplant
   }
 
-  // ── Android System-Notifications ──────────────────────────────────────────
+  // ── System-Notifications ──────────────────────────────────────────
 
   static Future<void> _scheduleSystemNotifications() async {
-    if (!_initialized || !_isAndroid) return;
+    if (!_initialized || !_usesSystemNotifications) return;
     await _cancelSystemNotifications();
 
     final location = tz.local;
@@ -262,6 +270,7 @@ class WaterReminderService {
             priority: Priority.high,
             icon: '@mipmap/ic_launcher',
           ),
+          iOS: DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,

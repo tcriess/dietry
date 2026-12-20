@@ -162,7 +162,14 @@
   "addActivity": "Aktivität hinzufügen",
   "myActivities": "Meine Aktivitäten",
   "activityQuickAdd": "Aktivität schnell hinzufügen",
-  "importHealthConnect": "Aus Health Connect importieren",
+  "importHealthConnect": "Aus {healthApp} importieren",
+  "@importHealthConnect": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectImporting": "Importiere Aktivitäten...",
   "healthConnectNoResults": "Keine neuen Aktivitäten gefunden",
   "healthConnectSuccess": "{count} Aktivitäten importiert",
@@ -181,7 +188,14 @@
       }
     }
   },
-  "healthConnectUnavailable": "Health Connect ist auf diesem Gerät nicht verfügbar",
+  "healthConnectUnavailable": "{healthApp} ist auf diesem Gerät nicht verfügbar",
+  "@healthConnectUnavailable": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectSuccessBody": "{count} Messwerte importiert",
   "@healthConnectSuccessBody": {
     "placeholders": {
@@ -193,7 +207,14 @@
   "healthConnectImportingBody": "Importiere Messwerte...",
   "healthConnectNoResultsBody": "Keine neuen Messwerte gefunden",
   "dataSourcesTitle": "Datenquellen",
-  "healthConnectToggleTitle": "Health Connect Import",
+  "healthConnectToggleTitle": "{healthApp} Import",
+  "@healthConnectToggleTitle": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "healthConnectToggleSubtitle": "Holt beim Aktualisieren Aktivitäten und Körperdaten.",
   "addFoodScreenTitle": "Lebensmittel eintragen",
   "searchHint": "z.B. Apfel, Reis, Hähnchen...",
@@ -460,7 +481,14 @@
   "trackingMethodBmrOnlyDetail": "Dein Kalorienziel ist nur dein Grundumsatz – was dein Körper in völliger Ruhe verbraucht. Alles darüber musst du als Aktivität eintragen, auch Gehen und Hausarbeit. Stehen, Sitzen oder Verdauen lassen sich kaum eintragen, daher liegt das Ziel meist etwas unter deinem tatsächlichen Bedarf.",
   "trackingMethodBmrOnlyRecommended": "Geeignet, wenn:\n• ein Fitness-Tracker deinen ganzen Tagesverbrauch erfasst\n• du bewusst vorsichtig planen willst",
   "trackingMethodBmrOnlyActivityHint": "Wird bei dieser Methode nicht verwendet – deine Bewegung kommt aus den eingetragenen Aktivitäten.",
-  "trackingMethodBmrOnlyTrackingGuideline": "✅ Eintragen: jede Bewegung\n• Spaziergänge und Wege zu Fuß\n• Sport\n• Haus- und Gartenarbeit\n\nAm einfachsten mit einem Fitness-Tracker über Health Connect.",
+  "trackingMethodBmrOnlyTrackingGuideline": "✅ Eintragen: jede Bewegung\n• Spaziergänge und Wege zu Fuß\n• Sport\n• Haus- und Gartenarbeit\n\nAm einfachsten mit einem Fitness-Tracker über {healthApp}.",
+  "@trackingMethodBmrOnlyTrackingGuideline": {
+    "placeholders": {
+      "healthApp": {
+        "type": "String"
+      }
+    }
+  },
   "trackingMethodTdeeCompleteName": "Alles inklusive",
   "trackingMethodTdeeCompleteShort": "Alltag und Sport sind eingerechnet",
   "trackingMethodTdeeCompleteDetail": "Dein Kalorienziel ist dein geschätzter Gesamtverbrauch: Grundumsatz × Aktivitätslevel. Wähle das Level nach einer typischen Woche, inklusive Sport. Normales Training trägst du nicht ein, sonst zählt es doppelt – nur Ausnahmen wie eine Ganztagswanderung.",

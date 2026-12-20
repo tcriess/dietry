@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
-import 'package:flutter/services.dart' show MethodChannel, TextInput;
+import 'package:flutter/services.dart'
+    show MethodChannel, PlatformException, TextInput;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'main_web_imports_web.dart' if (dart.library.io) 'main_web_imports.dart'
     as html;
@@ -10,7 +11,7 @@ import 'dart:math' show min, sqrt, exp;
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as shelf_io;
@@ -140,71 +141,9 @@ void main() async {
       (e) => appLogger.d('⚠️ FoodLogReminderService init failed: $e')));
 }
 
-// Widget für den Auth-Dialog mit WebView (für OAuth-Redirect-URL)
-class NeonAuthWebViewDialog extends StatefulWidget {
-  final String authUrl; // OAuth-Redirect-URL vom Auth-Server
-  final String callbackUrl; // Erwartete Callback-URL
-  const NeonAuthWebViewDialog({
-    super.key,
-    required this.authUrl,
-    required this.callbackUrl,
-  });
-
-  @override
-  State<NeonAuthWebViewDialog> createState() => _NeonAuthWebViewDialogState();
-}
-
-class _NeonAuthWebViewDialogState extends State<NeonAuthWebViewDialog> {
-  bool _loading = true;
-  late final WebViewController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(
-        onNavigationRequest: (nav) {
-          final url = nav.url;
-          final uri = Uri.parse(url);
-
-          if (uri.queryParameters.containsKey('neon_auth_session_verifier')) {
-            final verifier = uri.queryParameters['neon_auth_session_verifier'];
-            Navigator.of(context).pop({'success': true, 'verifier': verifier});
-            return NavigationDecision.prevent;
-          }
-
-          return NavigationDecision.navigate;
-        },
-        onPageFinished: (url) {
-          setState(() => _loading = false);
-
-          final uri = Uri.parse(url);
-          if (uri.queryParameters.containsKey('neon_auth_session_verifier')) {
-            final verifier = uri.queryParameters['neon_auth_session_verifier'];
-            Navigator.of(context).pop({'success': true, 'verifier': verifier});
-          }
-        },
-      ));
-    _controller.loadRequest(Uri.parse(widget.authUrl));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      content: SizedBox(
-        width: 400,
-        height: 600,
-        child: Stack(
-          children: [
-            WebViewWidget(controller: _controller),
-            if (_loading) const Center(child: CircularProgressIndicator()),
-          ],
-        ),
-      ),
-    );
-  }
-}
+/// Callback scheme for the Apple login window. Neon Auth only accepts https
+/// callbacks, so www.dietry.de/auth/callback_app forwards to it. Keep in sync.
+const _appleAuthScheme = 'de.dietry.auth';
 
 IconData _themeModeIcon(ThemeMode mode) => switch (mode) {
       ThemeMode.light => Icons.light_mode,
@@ -451,7 +390,7 @@ class LoginScreen extends StatelessWidget {
                                   )
                                   .whenComplete(() => server.close());
                             } else {
-                              // iOS/macOS: Use HTTPS callback like Android (WebView will intercept)
+                              // iOS/macOS: same page; it forwards to _appleAuthScheme.
                               callbackUrl = AppConfig.androidCallbackUrl;
                             }
 
@@ -543,53 +482,42 @@ class LoginScreen extends StatelessWidget {
                                 }
                               }
                             } else {
-                              // iOS/macOS: WebView Dialog
-                              final session =
-                                  await showDialog<Map<String, dynamic>>(
-                                // ignore: use_build_context_synchronously
-                                context: context,
-                                barrierDismissible: false,
-                                builder: (ctx) => NeonAuthWebViewDialog(
-                                  authUrl: redirectUrl,
-                                  callbackUrl: callbackUrl,
-                                ),
-                              );
+                              // iOS/macOS: system login window (Google blocks
+                              // embedded web views).
+                              final String result;
+                              try {
+                                result = await FlutterWebAuth2.authenticate(
+                                  url: redirectUrl,
+                                  callbackUrlScheme: _appleAuthScheme,
+                                );
+                              } on PlatformException catch (e) {
+                                if (e.code == 'CANCELED') return;
+                                rethrow;
+                              }
 
-                              if (session?['success'] == true) {
-                                final verifier =
-                                    session?['verifier'] as String?;
-                                if (verifier != null) {
-                                  // ✅ Nutze NeonAuthService für Session-Exchange
-                                  final success = await authService
-                                      .getSessionWithVerifier(verifier);
-
-                                  if (success && authService.jwt != null) {
-                                    if (context.mounted) {
-                                      // Setze JWT im GLOBALEN Database Service
-                                      final authAppState =
-                                          context.findAncestorStateOfType<
-                                              _AuthAppState>();
-                                      if (authAppState != null) {
-                                        await authAppState._dbService
-                                            ?.setJWT(authService.jwt!);
-                                      }
-
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                              'Login erfolgreich: ${authService.session?['user']?['email'] ?? ''}'),
-                                          backgroundColor: palette.success.strong,
-                                        ),
-                                      );
-                                    }
-                                  } else {
-                                    throw Exception(
-                                        'Session-Exchange fehlgeschlagen');
-                                  }
-                                }
-                              } else {
+                              final verifier = Uri.parse(result)
+                                  .queryParameters['neon_auth_session_verifier'];
+                              if (verifier == null ||
+                                  !await authService
+                                      .getSessionWithVerifier(verifier) ||
+                                  authService.jwt == null) {
                                 throw Exception(
-                                    'Authentifizierung wurde abgebrochen');
+                                    'Session-Exchange fehlgeschlagen');
+                              }
+                              if (context.mounted) {
+                                // Setze JWT im GLOBALEN Database Service
+                                await context
+                                    .findAncestorStateOfType<_AuthAppState>()
+                                    ?._dbService
+                                    ?.setJWT(authService.jwt!);
+
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        'Login erfolgreich: ${authService.session?['user']?['email'] ?? ''}'),
+                                    backgroundColor: palette.success.strong,
+                                  ),
+                                );
                               }
                             }
                           } catch (e) {

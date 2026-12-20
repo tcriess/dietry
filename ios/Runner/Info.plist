@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Dietry uses the camera to scan barcodes and nutrition labels on food products.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Dietry needs photo library access to attach images to your food entries.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Dietry reads your workouts and body measurements from Apple Health to track your nutrition and fitness.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Dietry only reads from Apple Health and does not write to it.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Dietry uses the microphone so you can describe your meal by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -15,7 +23,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Dietry</string>
+	<string>$(APP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
