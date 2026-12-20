@@ -21,29 +21,15 @@ import 'app_logger.dart';
 // or hangs indefinitely — and every caller on this path used to turn that into
 // an empty list, which the UI renders identically to "no matches".
 
-/// How long each attempt may take, in order. **Escalating**, and that is the
-/// whole point.
+/// How long each attempt may take, in order.
 ///
-/// Waking the compute is not the only cost: once it is up, its page cache is
-/// empty, so the first `search_food_database` — a similarity scan over the
-/// whole table — reads its index from remote storage. That can take longer
-/// than a warm query by an order of magnitude.
-///
-/// The first version of this capped *every* attempt at 4s, which made that
-/// case unwinnable: each attempt was killed at the same point and the next one
-/// started the same cold query over from the beginning, so the retry budget
-/// bought nothing. Searching stayed broken until something else happened to
-/// warm the database.
-///
-/// So: attempt 1 is impatient, because a warm database answers in well under a
-/// second and there is no reason to hang on a request that is going nowhere.
-/// The last attempt is patient enough to let a genuinely slow cold query
-/// finish. A real outage still fails fast — a refused connection or an unknown
-/// host returns immediately and never spends its timeout.
+/// Just above the server's own 8s statement_timeout for `authenticated`: waiting
+/// longer gains nothing, and giving up sooner discards a query that is about to
+/// answer (and leaves it running while the retry starts it again).
 const List<Duration> kDbAttemptTimeouts = [
-  Duration(seconds: 4),
   Duration(seconds: 10),
-  Duration(seconds: 25),
+  Duration(seconds: 10),
+  Duration(seconds: 10),
 ];
 
 /// Delay before each retry — one shorter than [kDbAttemptTimeouts], since the

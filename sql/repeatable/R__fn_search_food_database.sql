@@ -8,6 +8,16 @@ CREATE OR REPLACE FUNCTION public.search_food_database(query text, filter_tags t
  RETURNS TABLE(id uuid, user_id uuid, name text, calories numeric, protein numeric, fat numeric, carbs numeric, fiber numeric, sugar numeric, sodium numeric, saturated_fat numeric, serving_size numeric, serving_unit text, category text, brand text, barcode text, is_public boolean, is_approved boolean, is_liquid boolean, is_favourite boolean, has_image boolean, source text, estimate_level text, portions jsonb, created_at timestamp with time zone, updated_at timestamp with time zone, tags jsonb)
  LANGUAGE plpgsql
  STABLE
+ -- DEFINER, because RLS disables the trigram indexes: ILIKE and %> are not
+ -- leakproof, so as `authenticated` every search was a full table scan (~4.5 s,
+ -- against an 8 s statement_timeout). RLS does not apply in here, so every table
+ -- read below must check visibility ITSELF.
+ SECURITY DEFINER
+ SET search_path = public, pg_temp
+ -- The default (4) makes the planner prefer the full scan for broad fuzzy hits.
+ SET random_page_cost = 1.1
+ -- The fuzzy branches are only pruned when use_fuzzy is planned as a constant.
+ SET plan_cache_mode = force_custom_plan
 AS $function$
 #variable_conflict use_column
 DECLARE
@@ -52,16 +62,21 @@ BEGIN
   IF do_fuzzy AND query <> '' THEN
     SELECT count(*) INTO lit_count
     FROM food_database fd
-    WHERE fd.name_unaccent ILIKE '%' || ua || '%'
-       OR (fd.brand_unaccent    IS NOT NULL AND fd.brand_unaccent    ILIKE '%' || ua || '%')
-       OR (fd.category_unaccent IS NOT NULL AND fd.category_unaccent ILIKE '%' || ua || '%');
+    WHERE ((fd.is_public AND fd.is_approved) OR fd.user_id::text = uid)
+      AND (
+        fd.name_unaccent ILIKE '%' || ua || '%'
+        OR (fd.brand_unaccent    IS NOT NULL AND fd.brand_unaccent    ILIKE '%' || ua || '%')
+        OR (fd.category_unaccent IS NOT NULL AND fd.category_unaccent ILIKE '%' || ua || '%')
+      );
     use_fuzzy := lit_count < max_results;
   END IF;
 
   RETURN QUERY
   WITH user_last_used AS (
     SELECT food_id, MAX(entry_date) AS last_used
-    FROM food_entries WHERE food_id IS NOT NULL GROUP BY food_id
+    FROM food_entries
+    WHERE food_id IS NOT NULL AND user_id::text = uid
+    GROUP BY food_id
   ),
   visible_tags AS (
     SELECT uft.food_id,
@@ -89,7 +104,9 @@ BEGIN
   LEFT JOIN user_last_used ulu ON ulu.food_id = fd.id
   LEFT JOIN visible_tags vt ON vt.food_id = fd.id
   WHERE
-    (
+    -- Same rule as the food_database SELECT policies.
+    ((fd.is_public AND fd.is_approved) OR fd.user_id::text = uid)
+    AND (
       query = ''
       OR fd.name_unaccent ILIKE '%' || ua || '%'
       OR (fd.brand_unaccent    IS NOT NULL AND fd.brand_unaccent    ILIKE '%' || ua || '%')

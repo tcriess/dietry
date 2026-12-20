@@ -137,8 +137,10 @@ void main() {
     expect(worstCase, greaterThan(const Duration(seconds: 30)));
     expect(worstCase, lessThan(const Duration(seconds: 60)));
 
-    // Escalating, not flat — see the regression test above.
-    expect(kDbAttemptTimeouts.first, lessThan(kDbAttemptTimeouts.last));
+    // Never give up on a query the server (8s statement_timeout) still runs.
+    for (final t in kDbAttemptTimeouts) {
+      expect(t, greaterThan(const Duration(seconds: 8)));
+    }
     expect(kDbRetryBackoff.length, kDbAttemptTimeouts.length - 1,
         reason: 'the last attempt is not followed by a retry');
   });
