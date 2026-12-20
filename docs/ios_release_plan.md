@@ -46,8 +46,11 @@ domains or paid account needed.
   GitHub's macOS runners are free. It builds for the Simulator, launches the app
   and uploads a screenshot. Read failures with `gh run view --log-failed`.
 - **Cloud:** `codemagic.yaml` in dietry-cloud (private repo: macOS minutes count
-  10x on GitHub). Only needed for the cloud-only plugins (`google_mlkit`,
-  `cactus`, `in_app_purchase`).
+  10x on GitHub). Compile check only, for a real device without signing.
+- **The Cloud edition cannot run in the Simulator:** `google_mlkit` has no arm64
+  Simulator binaries, `cactus` has only those. Test shared features with CE, the
+  label scanner, on-device AI and purchases on an iPhone. Replacing ML Kit with
+  Apple's Vision on iOS would lift this.
 
 ## Key code facts (from a repo audit, 2026-05-30)
 
@@ -65,11 +68,11 @@ domains or paid account needed.
 ## Phases
 
 ### Phase 1 — free Simulator build
-- CE builds and launches in CI, then the Cloud edition on Codemagic.
-- **Exit:** Cloud app boots in the Simulator; email login + core tracking work.
+- CE builds and launches in CI (done 2026-12-20); the Cloud edition compiles on
+  Codemagic.
 
 ### Phase 2 — needs a Mac (no paid account)
-- Google login, reminders and the HealthKit import in the Simulator.
+- Login, core tracking, reminders and the HealthKit import in the Simulator (CE).
 
 ### Phase 3 — paid + borrowed-device release
 - Enroll Apple Developer Program ($99), create App ID `de.dietry.app` with
