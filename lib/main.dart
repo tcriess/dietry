@@ -173,7 +173,8 @@ class LoginScreen extends StatelessWidget {
     return Scaffold(
       appBar: onLocaleChanged != null
           ? AppBar(
-              backgroundColor: Colors.transparent,
+              // Opaque: the status bar icon colour is derived from it.
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               elevation: 0,
               actions: [
                 if (onThemeModeChanged != null)
