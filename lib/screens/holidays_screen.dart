@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../widgets/edit_on_close.dart';
+import '../widgets/text_controller_scope.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/calendar_event.dart';
@@ -129,12 +130,13 @@ class _HolidaysScreenState extends State<HolidaysScreen> {
   }
 
   /// Asks for an optional name. Returns null when cancelled, '' when skipped.
-  Future<String?> _askLabel({String? initial}) async {
+  Future<String?> _askLabel({String? initial}) {
     final l = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: initial ?? '');
-    final result = await showDialog<String>(
+    return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (_) => TextControllerScope(
+        text: initial ?? '',
+        builder: (ctx, controller) => AlertDialog(
         title: Text(l.holidayAdd),
         content: TextField(
           controller: controller,
@@ -158,9 +160,8 @@ class _HolidaysScreenState extends State<HolidaysScreen> {
           ),
         ],
       ),
+      ),
     );
-    controller.dispose();
-    return result;
   }
 
   // ── Create from a calendar entry ───────────────────────────────────────────
@@ -269,12 +270,13 @@ class _HolidaysScreenState extends State<HolidaysScreen> {
 
   Future<void> _rename(Holiday holiday) async {
     final l = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: holiday.label ?? '');
     // Applies on close — see [EditOnClose]. Any name is storable, including an
     // empty one (which drops the label), so nothing here can be refused.
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => EditOnClose<String>(
+      builder: (_) => TextControllerScope(
+        text: holiday.label ?? '',
+        builder: (ctx, controller) => EditOnClose<String>(
         commit: () => controller.text.trim(),
         child: AlertDialog(
         title: Text(l.holidayRename),
@@ -292,8 +294,8 @@ class _HolidaysScreenState extends State<HolidaysScreen> {
         actions: const [EditDoneButton()],
         ),
       ),
+      ),
     );
-    controller.dispose();
     if (result == null || !mounted) return;
 
     setState(() => _busy = true);

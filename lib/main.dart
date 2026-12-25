@@ -58,6 +58,7 @@ import 'services/app_logger.dart';
 import 'widgets/closed_day_banner.dart';
 import 'widgets/day_tags_row.dart';
 import 'widgets/feedback_dialog.dart';
+import 'widgets/text_controller_scope.dart';
 
 // Models
 import 'models/models.dart';
@@ -908,13 +909,14 @@ class _EmailLoginSectionState extends State<_EmailLoginSection> {
 
   Future<void> _forgotPassword() async {
     final l = AppLocalizations.of(context)!;
-    final emailCtrl = TextEditingController(text: _emailCtrl.text.trim());
     final formKey = GlobalKey<FormState>();
     String? sentToEmail;
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
+      builder: (_) => TextControllerScope(
+        text: _emailCtrl.text.trim(),
+        builder: (_, emailCtrl) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           if (sentToEmail != null) {
             return AlertDialog(
@@ -954,10 +956,11 @@ class _EmailLoginSectionState extends State<_EmailLoginSection> {
               ElevatedButton(
                 onPressed: () async {
                   if (!formKey.currentState!.validate()) return;
+                  final email = emailCtrl.text.trim();
                   try {
-                    await widget.authService
-                        .requestPasswordReset(emailCtrl.text.trim());
-                    setDialogState(() => sentToEmail = emailCtrl.text.trim());
+                    await widget.authService.requestPasswordReset(email);
+                    if (!ctx.mounted) return;
+                    setDialogState(() => sentToEmail = email);
                   } catch (e) {
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
@@ -974,8 +977,8 @@ class _EmailLoginSectionState extends State<_EmailLoginSection> {
           );
         },
       ),
+      ),
     );
-    emailCtrl.dispose();
   }
 
   Future<void> _submit() async {

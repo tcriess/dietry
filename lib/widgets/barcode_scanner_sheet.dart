@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_logger.dart';
 import '../theme/app_colors.dart';
+import 'text_controller_scope.dart';
 
 bool _hasCameraScanner() {
   if (kIsWeb) return true;
@@ -30,12 +31,12 @@ Future<String?> showBarcodeScannerSheet(BuildContext context) {
   return _showManualBarcodeDialog(context);
 }
 
-Future<String?> _showManualBarcodeDialog(BuildContext context) async {
+Future<String?> _showManualBarcodeDialog(BuildContext context) {
   final l = AppLocalizations.of(context);
-  final controller = TextEditingController();
-  final result = await showDialog<String>(
+  return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (_) => TextControllerScope(
+      builder: (ctx, controller) => AlertDialog(
       title: Text(l?.barcodeScanTitle ?? 'Barcode eingeben'),
       content: TextField(
         controller: controller,
@@ -64,9 +65,8 @@ Future<String?> _showManualBarcodeDialog(BuildContext context) async {
         ),
       ],
     ),
+    ),
   );
-  controller.dispose();
-  return result;
 }
 
 class _BarcodeScannerPage extends StatefulWidget {
