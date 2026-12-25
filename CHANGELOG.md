@@ -27,6 +27,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.10.5] — 2026-12-25
+
+### Added
+- **iPhone app (experimental)**: the Community Edition now runs on iOS, with
+  Google login, reminders and Apple Health import. It has only been tested in
+  Apple's Simulator so far. It is not in the App Store: the release includes an
+  unsigned app file to install yourself, see the README.
+
+### Changed
+- **Faster food search**: searching no longer scans the whole food database.
+  Self-hosters need to run the database migrations for this.
+- **No Pro offers for now**: upgrade hints stay hidden until Pro can be bought.
+
+### Fixed
+- **New food photos show right away** in the food list, without reopening it.
+- **No more crash when closing some dialogs**, such as naming a holiday,
+  entering a barcode by hand or resetting the password.
+- **Readable status bar** on the login screen.
+
+---
+
 ## [1.10.4] — 2026-11-07
 
 ### Fixed
