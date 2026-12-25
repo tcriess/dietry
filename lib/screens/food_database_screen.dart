@@ -179,6 +179,8 @@ class _FoodDatabaseScreenState extends State<FoodDatabaseScreen> {
       builder: (context) =>
           FoodEditDialog(food: food, dbService: widget.dbService),
     );
+    // The dialog may have replaced or removed the image.
+    _imageCache.remove(food.id);
     if (result == null) {
       // The form held something unstorable and the edit was dropped — the
       // dialog has already said so. Nothing to write.

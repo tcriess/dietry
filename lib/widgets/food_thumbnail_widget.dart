@@ -24,20 +24,37 @@ class FoodThumbnailWidget extends StatefulWidget {
 }
 
 class _FoodThumbnailWidgetState extends State<FoodThumbnailWidget> {
-  late Future<String?> _imageFuture;
+  Future<String?>? _imageFuture;
 
   @override
   void initState() {
     super.initState();
-    // Use cached image if available, otherwise fetch it
-    if (widget.imageCache.containsKey(widget.food.id)) {
-      _imageFuture = Future.value(widget.imageCache[widget.food.id]);
-    } else {
-      _imageFuture = widget.imageService.fetchImage(widget.food.id).then((image) {
-        widget.imageCache[widget.food.id] = image;
-        return image;
-      });
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(FoodThumbnailWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.food.id != widget.food.id ||
+        oldWidget.food.hasImage != widget.food.hasImage) {
+      _load();
     }
+  }
+
+  /// Misses are not cached: the food may get its image later.
+  void _load() {
+    final id = widget.food.id;
+    if (!widget.food.hasImage) {
+      _imageFuture = null;
+      return;
+    }
+    final cached = widget.imageCache[id];
+    _imageFuture = cached != null
+        ? Future.value(cached)
+        : widget.imageService.fetchImage(id).then((image) {
+            if (image != null) widget.imageCache[id] = image;
+            return image;
+          });
   }
 
   @override
