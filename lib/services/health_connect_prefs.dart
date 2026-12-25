@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import '../platform_utils.dart';
 import 'health_connect_service.dart';
 
 /// Device-local preferences for Health Connect / HealthKit integration.
@@ -9,12 +10,12 @@ class HealthConnectPrefs {
   static const _kEnabled = 'hc_enabled';
   static const _kLastSyncAt = 'hc_last_sync_at_ms';
 
-  /// Whether HC import is enabled. Defaults to `true` on supported platforms
-  /// (Android / iOS) and `false` elsewhere.
+  /// Whether HC import is enabled. Defaults to `true` on Android only: iOS asks
+  /// for access when the switch is turned on, so it has to start off.
   static Future<bool> isEnabled() async {
     if (!HealthConnectService.isSupported) return false;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_kEnabled) ?? true;
+    return prefs.getBool(_kEnabled) ?? !isIOS();
   }
 
   static Future<void> setEnabled(bool value) async {

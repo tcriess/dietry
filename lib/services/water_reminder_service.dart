@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'ios_reminder_plan.dart';
 import 'tz_helper.dart';
 import 'reminder_strings.dart';
 import '../main_web_imports_web.dart'
@@ -29,11 +30,17 @@ class WaterReminderService {
   static const _ids = [201, 202, 203];
   static const _reminderHours = [12, 16, 20];
 
+  /// iOS: one notification per slot and day.
+  static int _iosId(int slot, int day) => 1000 + slot * 100 + day;
+
   static final _plugin = FlutterLocalNotificationsPlugin();
   static final _storage = const FlutterSecureStorage();
 
   static bool _initialized = false;
   static Timer? _timer;
+
+  /// Runs schedule changes one after another; the last one wins.
+  static Future<void> _queue = Future.value();
 
   /// Callback für In-App-Banner (Desktop, solange App offen).
   /// Wird von DietryHome registriert.
@@ -237,9 +244,17 @@ class WaterReminderService {
 
   // ── System-Notifications ──────────────────────────────────────────
 
-  static Future<void> _scheduleSystemNotifications() async {
+  static Future<void> _enqueue(Future<void> Function() job) =>
+      _queue = _queue.catchError((_) {}).then((_) => job());
+
+  static Future<void> _scheduleSystemNotifications() =>
+      _enqueue(_scheduleNow);
+
+  static Future<void> _cancelSystemNotifications() => _enqueue(_cancelNow);
+
+  static Future<void> _scheduleNow() async {
     if (!_initialized || !_usesSystemNotifications) return;
-    await _cancelSystemNotifications();
+    await _cancelNow();
 
     final location = tz.local;
     final now = tz.TZDateTime.now(location);
@@ -247,6 +262,17 @@ class WaterReminderService {
     // oder Hochrechnung ≥ 50 %), schieben wir sämtliche Slots auf morgen.
     // Die tägliche Recurrence (matchDateTimeComponents.time) übernimmt dann.
     final skipToday = !_isReminderUseful(atFireTime: false);
+
+    if (_isIOS) {
+      for (int i = 0; i < _reminderHours.length; i++) {
+        final dates =
+            iosReminderDates(now, _reminderHours[i], skipToday: skipToday);
+        for (int day = 0; day < dates.length; day++) {
+          await _zonedSchedule(_iosId(i, day), dates[day]);
+        }
+      }
+      return;
+    }
 
     for (int i = 0; i < _ids.length; i++) {
       var scheduled = tz.TZDateTime(
@@ -256,31 +282,42 @@ class WaterReminderService {
         scheduled = scheduled.add(const Duration(days: 1));
       }
 
-      await _plugin.zonedSchedule(
-        id: _ids[i],
-        title: ReminderStrings.waterTitle,
-        body: ReminderStrings.waterBody,
-        scheduledDate: scheduled,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channelId,
-            _channelName,
-            channelDescription: _channelDesc,
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-          ),
-          iOS: DarwinNotificationDetails(),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+      await _zonedSchedule(_ids[i], scheduled, repeat: DateTimeComponents.time);
     }
   }
 
-  static Future<void> _cancelSystemNotifications() async {
+  static Future<void> _zonedSchedule(int id, tz.TZDateTime date,
+      {DateTimeComponents? repeat}) {
+    return _plugin.zonedSchedule(
+      id: id,
+      title: ReminderStrings.waterTitle,
+      body: ReminderStrings.waterBody,
+      scheduledDate: date,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDesc,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: repeat,
+    );
+  }
+
+  static Future<void> _cancelNow() async {
     for (final id in _ids) {
       await _plugin.cancel(id: id);
+    }
+    if (!_isIOS) return;
+    for (int i = 0; i < _reminderHours.length; i++) {
+      for (int day = 0; day < iosReminderDays; day++) {
+        await _plugin.cancel(id: _iosId(i, day));
+      }
     }
   }
 }

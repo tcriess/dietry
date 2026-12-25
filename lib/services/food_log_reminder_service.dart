@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'ios_reminder_plan.dart';
 import 'tz_helper.dart';
 import 'reminder_strings.dart';
 import '../main_web_imports_web.dart'
@@ -31,11 +32,17 @@ class FoodLogReminderService {
   static const _id = 210;
   static const _reminderHour = 15;
 
+  /// iOS: one notification per day, counted up from here.
+  static const _iosBaseId = 2000;
+
   static final _plugin = FlutterLocalNotificationsPlugin();
   static final _storage = const FlutterSecureStorage();
 
   static bool _initialized = false;
   static Timer? _timer;
+
+  /// Runs schedule changes one after another; the last one wins.
+  static Future<void> _queue = Future.value();
 
   /// In-App-Banner callback (Desktop, solange App offen). Von DietryHome gesetzt.
   static void Function(String title, String body)? onInAppReminder;
@@ -166,12 +173,29 @@ class FoodLogReminderService {
 
   // ── System-Notification ───────────────────────────────────────────
 
-  static Future<void> _scheduleSystemNotification() async {
+  static Future<void> _enqueue(Future<void> Function() job) =>
+      _queue = _queue.catchError((_) {}).then((_) => job());
+
+  static Future<void> _scheduleSystemNotification() => _enqueue(_scheduleNow);
+
+  static Future<void> _cancelSystemNotification() => _enqueue(_cancelNow);
+
+  static Future<void> _scheduleNow() async {
     if (!_initialized || !_usesSystemNotifications) return;
-    await _cancelSystemNotification();
+    await _cancelNow();
 
     final location = tz.local;
     final now = tz.TZDateTime.now(location);
+    final skipToday = _hasLoggedToday() || _isQuietDay();
+
+    if (_isIOS) {
+      final dates = iosReminderDates(now, _reminderHour, skipToday: skipToday);
+      for (int day = 0; day < dates.length; day++) {
+        await _zonedSchedule(_iosBaseId + day, dates[day]);
+      }
+      return;
+    }
+
     var scheduled =
         tz.TZDateTime(location, now.year, now.month, now.day, _reminderHour);
 
@@ -179,15 +203,20 @@ class FoodLogReminderService {
     // or today is a cheat or closed day; the daily recurrence
     // (matchDateTimeComponents.time) continues.
     final isPast = scheduled.isBefore(now.add(const Duration(minutes: 1)));
-    if (isPast || _hasLoggedToday() || _isQuietDay()) {
+    if (isPast || skipToday) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
 
-    await _plugin.zonedSchedule(
-      id: _id,
+    await _zonedSchedule(_id, scheduled, repeat: DateTimeComponents.time);
+  }
+
+  static Future<void> _zonedSchedule(int id, tz.TZDateTime date,
+      {DateTimeComponents? repeat}) {
+    return _plugin.zonedSchedule(
+      id: id,
       title: ReminderStrings.foodTitle,
       body: ReminderStrings.foodBody,
-      scheduledDate: scheduled,
+      scheduledDate: date,
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
@@ -200,11 +229,15 @@ class FoodLogReminderService {
         iOS: DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
+      matchDateTimeComponents: repeat,
     );
   }
 
-  static Future<void> _cancelSystemNotification() async {
+  static Future<void> _cancelNow() async {
     await _plugin.cancel(id: _id);
+    if (!_isIOS) return;
+    for (int day = 0; day < iosReminderDays; day++) {
+      await _plugin.cancel(id: _iosBaseId + day);
+    }
   }
 }
