@@ -38,7 +38,7 @@ on:
         type: boolean
         default: false
       build_ios:
-        description: 'Build iOS app (requires Apple signing secrets)'
+        description: 'Build iOS app (unsigned .ipa)'
         type: boolean
         default: false
 
@@ -421,11 +421,13 @@ jobs:
 
 
   # ── 7. iOS ──────────────────────────────────────────────────────────────────
+  # No Apple account: users sign the .ipa themselves (SideStore, AltStore Classic).
   ios:
-    name: iOS (Community Edition)
+    name: iOS, unsigned (Community Edition)
     runs-on: macos-latest
+    timeout-minutes: 45
     needs: lint-test
-    if: github.event_name == 'workflow_dispatch' && inputs.build_ios == true
+    if: (github.event_name == 'workflow_dispatch' && inputs.build_ios == true) || github.event_name == 'release'
     steps:
       - uses: actions/checkout@v4
 
@@ -439,54 +441,36 @@ jobs:
       - name: Write production config
         run: echo '${{ env.CE_CONFIG_JSON }}' > config/ce.json
 
-      - name: Import signing certificate
-        # IOS_CERTIFICATE_BASE64: base64-encoded .p12 file
-        # Generate with: base64 -i Certificates.p12 | pbcopy
-        env:
-          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
-        run: |
-          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          echo "$CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" \
-            -P "$CERTIFICATE_PASSWORD" \
-            -A -t cert -f pkcs12 \
-            -k "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-
-      - name: Install provisioning profile
-        # IOS_PROVISIONING_PROFILE_BASE64: base64-encoded .mobileprovision file
-        env:
-          PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-        run: |
-          PP_PATH=$RUNNER_TEMP/profile.mobileprovision
-          echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PP_PATH"
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/
-
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          flutter config --enable-swift-package-manager
+          flutter pub get
 
       - name: Override iOS display name
         run: echo "APP_DISPLAY_NAME = ${{ env.APP_NAME }}" >> ios/Flutter/Release.xcconfig
 
-      - name: Build IPA
+      - name: Build
         run: |
-          flutter build ipa --release \
+          flutter build ios --release --no-codesign \
             --dart-define-from-file=config/ce.json \
             --dart-define=GIT_HASH=$(git rev-parse --short HEAD) \
-            --dart-define=BUILD_DATE=$(date -u +%Y-%m-%d) \
-            --export-options-plist=ios/ExportOptions.plist
+            --dart-define=BUILD_DATE=$(date -u +%Y-%m-%d)
+
+      - name: Package
+        run: ./scripts/package-ios-unsigned.sh dietry-ce-ios-unsigned.ipa
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
-        # A full storage quota must not block the release attach below.
+        # Releases attach the files instead; skipping saves artifact quota.
+        if: github.event_name != 'release'
         continue-on-error: true
         with:
           name: dietry-ce-ios
-          path: build/ios/ipa/*.ipa
+          path: dietry-ce-ios-unsigned.ipa
           retention-days: 3
+
+      - name: Attach to GitHub release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dietry-ce-ios-unsigned.ipa

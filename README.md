@@ -146,6 +146,24 @@ flutter build apk --release --dart-define-from-file=config/prod.json
 flutter build linux --release --dart-define-from-file=config/prod.json
 ```
 
+### iPhone (experimental)
+
+The Community Edition is not in the App Store. Each release has an unsigned
+`dietry-ce-ios-unsigned.ipa` (iOS 15.5 or later) that you sign with your own free
+Apple account, using [SideStore](https://sidestore.io) or
+[AltStore Classic](https://altstore.io). You need a computer for the first
+install, and the app stops working after 7 days unless it is refreshed.
+
+It has only been tested in the iOS Simulator so far, not on a real iPhone. If you
+just want to use Dietry, open the web app in Safari and add it to the Home Screen.
+
+To build the file yourself on a Mac with Xcode:
+
+```bash
+flutter build ios --release --no-codesign --dart-define-from-file=config/prod.json
+./scripts/package-ios-unsigned.sh dietry-ce-ios-unsigned.ipa
+```
+
 ### Build scripts
 
 `flutter build` on its own is not enough for this app: the edition decides the

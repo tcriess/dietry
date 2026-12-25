@@ -20,6 +20,7 @@ and the real app name (a push to `develop` builds the same thing with dev secret
 "Dietry Dev" label). On a release it:
 
 - builds web, Linux, Android APK **and** the Play Store App Bundle (`.aab`),
+- CE only: builds an unsigned iOS app (`.ipa`) for sideloading,
 - **deploys the web app to the production host** (`ce.dietry.de` / `cloud.dietry.de`),
 - attaches every artifact to the GitHub release.
 

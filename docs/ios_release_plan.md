@@ -15,7 +15,7 @@ three things, which are therefore **required at parity from day one**:
 
 ## Constraints
 
-- **No Mac access.** CI is both the build machine and the test harness.
+- **No permanent Mac access.** CI is both the build machine and the test harness.
   Renting a cloud Mac is a fallback only — the project earns nothing yet, so
   free-first.
 - **Devices can be borrowed** but only for short windows, not extended periods.
@@ -64,7 +64,8 @@ domains or paid account needed.
 - iOS-sensitive plugins needing Info.plist usage strings: `image_picker` +
   `mobile_scanner` (camera, photo library), `health` (HealthKit share/update).
   `flutter_secure_storage` (Keychain) and `sqflite` are automatic.
-- **Local notifications** are scheduled on iOS like on Android; untested so far.
+- **Local notifications** are scheduled on iOS 14 days ahead
+  (`ios_reminder_plan.dart`), because iOS can't skip one day of a daily repeat.
 
 ## Phases
 
@@ -73,7 +74,11 @@ domains or paid account needed.
   device.
 
 ### Phase 2 — needs a Mac (no paid account)
-- Work through [ios_test_checklist.md](ios_test_checklist.md).
+- Done 2026-12-25 on a borrowed MacBook, CE in the Simulator: Google login,
+  reminders planned, Apple Health import, calendar import. Not covered: e-mail
+  login, refused Health access, a reminder actually appearing.
+- See [ios_test_checklist.md](ios_test_checklist.md) for what needs an iPhone.
+- From v1.10.5, CE releases include an unsigned `.ipa` for SideStore/AltStore.
 
 ### Phase 3 — paid + borrowed-device release
 - Enroll Apple Developer Program ($99), create App ID `de.dietry.app` with
